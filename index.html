@@ -17,7 +17,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math practice - fractions</title>
-<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with three exercise types: comparing two fractions, simplifying a fraction, and adding fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
+<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with four exercise types: comparing two fractions, simplifying a fraction, adding fractions, and mixed numbers with improper fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 
@@ -52,9 +52,9 @@ h1{font-size:clamp(24px,6vw,32px);line-height:1.05;margin:0;font-weight:800}
 .pill b{color:var(--sun)}
 
 /* mode tabs: a "segmented control" */
-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.18);
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.18);
   padding:6px;border-radius:20px;margin-bottom:12px}
-nav button{min-height:48px;border-radius:15px;background:transparent;color:#fff;font-weight:600;font-size:17px}
+nav button{min-height:48px;border-radius:15px;background:transparent;color:#fff;font-weight:600;font-size:16px;padding:0 2px}
 nav button[aria-pressed=true]{background:#fff;color:#1b1f3a}
 
 main{background:var(--card);border-radius:28px;padding:clamp(18px,5vw,30px);box-shadow:0 14px 0 rgba(0,0,0,.18)}
@@ -74,13 +74,22 @@ main{background:var(--card);border-radius:28px;padding:clamp(18px,5vw,30px);box-
 .frac>:first-child{border-bottom:5px solid currentColor;padding:0 8px 4px}
 .frac>:last-child{padding-top:4px}
 .op{font-size:clamp(34px,10vw,50px);font-weight:800}
+/* mixed number = a whole number next to a fraction */
+.mixed{display:inline-flex;align-items:center;gap:6px}
+.whole{font-weight:800;font-size:clamp(46px,14vw,72px);line-height:1}
+/* long problems (two mixed numbers) get smaller digits so they fit a phone */
+.problem.dense{gap:8px}
+.problem.dense .frac{font-size:clamp(26px,8vw,44px)}
+.problem.dense .whole{font-size:clamp(32px,10vw,54px)}
+.problem.dense .op{font-size:clamp(26px,8vw,40px)}
+.problem.dense .frac input,.problem.dense input.win{width:clamp(52px,14vw,80px);font-size:clamp(24px,7vw,36px)}
 .slot{width:clamp(56px,16vw,74px);height:clamp(56px,16vw,74px);border-radius:18px;
   border:4px dashed var(--line);display:grid;place-items:center;font-size:40px;font-weight:800;color:var(--brand)}
 
 /* fraction answer boxes */
-.frac input{width:clamp(70px,20vw,96px);font:inherit;font-size:clamp(30px,9vw,44px);text-align:center;
+.frac input,input.win{width:clamp(70px,20vw,96px);font:inherit;font-size:clamp(30px,9vw,44px);text-align:center;
   border:3px solid var(--line);border-radius:14px;background:var(--tint);color:var(--ink);padding:2px 0}
-.frac input:focus{outline:none;border-color:var(--brand)}
+.frac input:focus,input.win:focus{outline:none;border-color:var(--brand)}
 .frac.in>:first-child{border:0;padding:0 0 6px;border-bottom:5px solid currentColor;margin-bottom:6px}
 .frac.in>:last-child{padding:0}
 
@@ -135,6 +144,7 @@ button:focus-visible{outline:4px solid var(--brand);outline-offset:3px}
     <button data-mode="compare">השוואה</button>
     <button data-mode="simplify">צמצום</button>
     <button data-mode="add">חיבור</button>
+    <button data-mode="mixed">מעורבים</button>
   </nav>
 
   <div class="levels" role="group" aria-label="רמת קושי">
@@ -290,6 +300,77 @@ const MODES = {
         ${top !== p ? `<p>${b === d ? '' : '3. '}מצמצמים:</p><span class="m">${top}/${L} = ${p}/${qq}</span>` : ''}
         ${whole}</div>`;
     }
+  },
+
+  /* ---------- 4. MIXED NUMBERS & IMPROPER FRACTIONS ----------
+     easy:   mixed -> improper   (1 3/4 = 7/4)
+     medium: improper -> mixed   (11/4 = 2 3/4)
+     hard:   add / subtract two mixed numbers                    */
+  mixed: {
+    input: 'fraction',
+    ask: q => ({toImproper: 'הפכי לשבר מדומה', toMixed: 'הפכי למספר מעורב',
+                addMixed: 'פתרי, ותני תשובה כמספר מעורב'})[q.kind],
+    make(level){
+      if (level < 3){
+        const [n, d] = properFraction(2, 9), w = rand(1, 5);
+        return {kind: level === 1 ? 'toImproper' : 'toMixed', w, n, d, top: w * d + n};
+      }
+      const op = pick(['+', '-']);
+      let w1, n1, d1, w2, n2, d2, L, v1, v2, total;
+      do {
+        [n1, d1] = properFraction(2, 6);
+        do { [n2, d2] = properFraction(2, 6); } while (Math.random() < 0.4 && d2 !== d1);   // sometimes same denominator
+        w1 = rand(1, 5); w2 = rand(1, 4);
+        L = lcm(d1, d2);
+        v1 = (w1 * d1 + n1) * L / d1; v2 = (w2 * d2 + n2) * L / d2;   // both as "L-ths"
+        total = op === '+' ? v1 + v2 : v1 - v2;
+      } while (total <= 0 || total % L === 0);                         // keep a fraction part
+      const g = gcd(total, L);
+      return {kind: 'addMixed', op, w1, n1, d1, w2, n2, d2, L, v1, v2, total, p: total / g, q: L / g};
+    },
+    dense: q => q.kind === 'addMixed',
+    problemHTML: q =>
+      q.kind === 'toImproper' ? `${mixedHTML(q.w, q.n, q.d)}<span class="op">=</span>${inputHTML()}`
+    : q.kind === 'toMixed'    ? `${fracHTML(q.top, q.d)}<span class="op">=</span>${mixedInputHTML()}`
+    : `${mixedHTML(q.w1, q.n1, q.d1)}<span class="op">${q.op === '-' ? '−' : '+'}</span>${mixedHTML(q.w2, q.n2, q.d2)}<span class="op">=</span>${mixedInputHTML()}`,
+    // w = whole part she typed (0 if empty), n/m = her fraction part
+    check(q, n, m, w){
+      const [P, Q] = q.kind === 'addMixed' ? [q.p, q.q] : [q.top, q.d];
+      if (!same(w * m + n, m, P, Q)) return 'wrong';
+      if (q.kind === 'toImproper') return 'ok';
+      if (n >= m) return 'notMixed';               // right value, but the fraction part is still >= 1
+      return gcd(n, m) === 1 ? 'ok' : 'okNotSimple';
+    },
+    hint: q =>
+      q.kind === 'toImproper' ? `רמז: כל שלם הוא ${q.d}/${q.d}. כמה חלקים יש ב־${q.w} שלמים?`
+    : q.kind === 'toMixed'    ? `רמז: כמה פעמים ${q.d} נכנס ב־${q.top}? זה מספר השלמים.`
+    : q.op === '+' ? 'רמז: חברי קודם את השלמים, ואחר כך את השברים (עם מכנה משותף).'
+                   : 'רמז: הכי בטוח להפוך את שניהם לשברים מדומים, ואז לחסר.',
+    explain(q){
+      const mt = (W, r, d) => W ? `${W} ${r}/${d}` : `${r}/${d}`;     // mixed number as text
+      if (q.kind !== 'addMixed'){
+        const {w, n, d, top} = q, g = gcd(n, d);
+        const bars = barsHTML(Array.from({length: w}, () => [d, d]).concat([[n, d]]), true);
+        const steps = q.kind === 'toImproper'
+          ? `<p>כל שלם הוא ${f(d, d)}.</p><p>ב־${w} שלמים יש <span class="mi">${w} × ${d} = ${w * d}</span> חלקים.</p>
+             <p>מוסיפים עוד ${n} חלקים:</p><span class="m">${w * d} + ${n} = ${top}</span>
+             <span class="m">${w} ${n}/${d} = ${top}/${d}</span>`
+          : `<p>${top} מתחלק ב־${d}: <span class="mi">${top} ÷ ${d} = ${w}</span>, ונשארים ${n}.</p>
+             <p>כלומר ${w} שלמים ועוד ${f(n, d)}:</p><span class="m">${top}/${d} = ${w} ${n}/${d}</span>
+             ${g > 1 ? `<p>ואפשר לצמצם:</p><span class="m">${w} ${n}/${d} = ${w} ${n / g}/${d / g}</span>` : ''}`;
+        return bars + `<div class="why">${steps}</div>`;
+      }
+      const {op, w1, n1, d1, w2, n2, d2, L, v1, v2, total, p, q: qq} = q;
+      const i1 = w1 * d1 + n1, i2 = w2 * d2 + n2, W = Math.floor(total / L), rem = total % L;
+      const conv = (w, n, d, i, v) => `<span class="m">${w} ${n}/${d} = ${i}/${d}${d !== L ? ` = ${v}/${L}` : ''}</span>`;
+      return `<div class="why">
+        <p>1. הופכים לשברים מדומים${d1 !== d2 ? ` עם מכנה משותף ${L}` : ''}:</p>
+        ${conv(w1, n1, d1, i1, v1)}${conv(w2, n2, d2, i2, v2)}
+        <p>2. ${op === '+' ? 'מחברים' : 'מחסרים'} את המונים:</p>
+        <span class="m">${v1}/${L} ${op === '-' ? '−' : '+'} ${v2}/${L} = ${total}/${L}</span>
+        <p>3. חוזרים למספר מעורב:</p>
+        <span class="m">${total}/${L} = ${mt(W, rem, L)}${qq !== L ? ` = ${mt(W, p - W * qq, qq)}` : ''}</span></div>`;
+    }
   }
 };
 
@@ -298,7 +379,7 @@ const MODES = {
    ============================================================ */
 const state = {
   mode: 'compare',
-  level: {compare: 1, simplify: 1, add: 1},
+  level: {compare: 1, simplify: 1, add: 1, mixed: 1},
   runRight: 0, runWrong: 0,      // for the adaptive level
   score: 0, streak: 0,
   q: null, tries: 0, done: false
@@ -326,9 +407,14 @@ function inputHTML(){
     <span><input id="n" inputmode="numeric" pattern="[0-9]*" aria-label="מונה" autocomplete="off"></span>
     <span><input id="m" inputmode="numeric" pattern="[0-9]*" aria-label="מכנה" autocomplete="off"></span></span>`;
 }
-function barsHTML(list){
+function mixedHTML(w, n, d){ return `<span class="mixed"><span class="whole">${w}</span>${fracHTML(n, d)}</span>`; }
+function mixedInputHTML(){
+  return `<span class="mixed"><input id="w" class="win" inputmode="numeric" pattern="[0-9]*" aria-label="שלמים" autocomplete="off">${inputHTML()}</span>`;
+}
+// sameColour = true draws every bar in one colour (used for wholes in mixed numbers)
+function barsHTML(list, sameColour){
   return `<div class="bars">${list.map(([t, b], i) =>
-    `<div class="barrow"><span class="lbl">${t}/${b}</span><div class="bar ${i ? 'two' : ''}">${
+    `<div class="barrow"><span class="lbl">${t}/${b}</span><div class="bar ${i && !sameColour ? 'two' : ''}">${
       Array.from({length: b}, (_, k) => `<i class="${k < t ? 'on' : ''}"></i>`).join('')}</div></div>`).join('')}</div>`;
 }
 function toast(text){
@@ -340,7 +426,8 @@ function setMsg(text, cls){ $('msg').textContent = text; $('msg').className = cl
 function render(){
   const M = MODES[state.mode], lv = state.level[state.mode];
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
-  $('ask').textContent = M.ask;
+  $('ask').textContent = typeof M.ask === 'function' ? M.ask(state.q) : M.ask;
+  $('problem').classList.toggle('dense', !!(M.dense && M.dense(state.q)));
   document.querySelectorAll('.levels button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === lv));
   $('score').textContent = state.score;
   $('streak').textContent = state.streak;
@@ -350,7 +437,7 @@ function render(){
     : `<button class="big alt" id="check">בדיקה</button>`;
   setMsg('');
   $('explain').classList.remove('show');
-  if (M.input === 'fraction') $('n').focus();
+  if (M.input === 'fraction') ($('w') || $('n')).focus();
 }
 
 /* ============================================================
@@ -397,9 +484,11 @@ function onChoice(s){
 function onCheck(){
   if (state.done) return;
   const n = parseInt($('n').value, 10), m = parseInt($('m').value, 10);
+  const w = $('w') ? (parseInt($('w').value, 10) || 0) : 0;      // whole part, only in mixed numbers
   if (!n || !m){ setMsg('צריך למלא מונה ומכנה', 'hint'); return; }
-  const M = MODES[state.mode], r = M.check(state.q, n, m);
+  const M = MODES[state.mode], r = M.check(state.q, n, m, w);
   if (r === 'same'){ setMsg('זה השבר המקורי. נסי לחלק את שניהם באותו מספר', 'hint'); return; }
+  if (r === 'notMixed'){ setMsg('הערך נכון, אבל השבר עדיין גדול מ־1. הוציאי ממנו שלמים 💪', 'hint'); return; }
   if (r === 'more'){ setMsg('נכון, אבל אפשר לצמצם עוד! 💪', 'hint'); return; }   // doesn't use up a try
   state.tries++;
   if (r === 'ok') finish(state.tries === 1 ? 15 : 8, state.tries === 1 ? 'מושלם! 🎉' : 'נכון! הצלחת בניסיון השני 👏', 'ok');
@@ -421,7 +510,8 @@ $('answer').addEventListener('click', e => {
 });
 $('problem').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
-  if (e.target.id === 'n' && !$('m').value) $('m').focus(); else onCheck();
+  if (e.target.id === 'w') $('n').focus();
+  else if (e.target.id === 'n' && !$('m').value) $('m').focus(); else onCheck();
 });
 document.querySelector('nav').addEventListener('click', e => {
   const btn = e.target.closest('button');
