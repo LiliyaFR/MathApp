@@ -17,7 +17,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math practice - fractions</title>
-<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with five exercise types: fractions as division, comparing two fractions, simplifying a fraction, adding fractions, and mixed numbers with improper fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
+<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with five exercise types: fractions as division, with word problems, comparing two fractions, simplifying a fraction, adding fractions, and mixed numbers with improper fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 
@@ -61,12 +61,14 @@ main{background:var(--card);border-radius:28px;padding:clamp(18px,5vw,30px);box-
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .ask{margin:0;color:var(--soft);font-size:16px}
 /* level picker: a smaller second row under the topics - works for every topic */
+.levels[hidden]{display:none}
 .levels{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin:-4px 0 12px}
 .levels span{color:#fff;font-weight:600;padding-inline:6px 2px}
 .levels button{min-height:44px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:600;font-size:16px}
 .levels button[aria-pressed=true]{background:var(--sun);color:#1b1f3a}
 
 /* Maths is written left-to-right even inside Hebrew, so math rows override the page direction */
+.story{direction:rtl;flex-basis:100%;margin:0;font-size:20px;line-height:1.5;text-align:start}
 .problem{direction:ltr;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
   gap:clamp(10px,4vw,26px);margin:14px 0 22px}
 .frac{display:inline-flex;flex-direction:column;align-items:center;font-weight:800;
@@ -198,28 +200,44 @@ const f = (a, b) => `<span class="mi">${a}/${b}</span>`;
    in .NET terms): title, make(level), and explain(q).
    Adding a new exercise later = adding one more object.
    ============================================================ */
+// word problems for "fraction as division" - a/b where a < b
+const STORIES = [
+  {unit: 'מטרים', one: 'מטר', text: (a, b) => `${a} מטרים של בד חולקו שווה בשווה ל־${b} מפיות. כמה מטר בד יש בכל מפית?`},
+  {unit: 'פיצות', one: 'פיצה', text: (a, b) => `${a} פיצות חולקו שווה בשווה בין ${b} ילדים. כמה פיצה קיבל כל ילד?`},
+  {unit: 'ליטרים', one: 'ליטר', text: (a, b) => `${a} ליטרים של מיץ נמזגו שווה בשווה ל־${b} בקבוקים. כמה ליטר יש בכל בקבוק?`},
+  {unit: 'חבילות', one: 'חבילה', text: (a, b) => `${a} חבילות פלסטלינה חולקו שווה בשווה בין ${b} ילדות. כמה חבילה קיבלה כל ילדה?`}
+];
+
 const MODES = {
 
   /* ---------- 0. FRACTION AS DIVISION (workbook topic 5) ----------
-     easy:   3 : 7 = 3/7   and   5/7 = 5 : 7
-     medium: fractions that are whole numbers  (12/4 = 3)
-     hard:   is it less than 1, equal to 1, or more than 1?        */
+     No levels here: this topic is about understanding, so every
+     question type comes up mixed, like in a test:
+       3 : 7 = 3/7  |  5/7 = 5 : 7  |  56/7 = 8  |  less/equal/more than 1  |  word problems */
   divide: {
+    noLevels: true,
     input: q => q.kind === 'vs1' ? 'choice' : 'fraction',
     ask: q => ({toFrac: 'כתבי את תרגיל החילוק כשבר', toDiv: 'כתבי את השבר כתרגיל חילוק',
-                whole: 'כמה זה? (מספר שלם)', vs1: 'התוצאה קטנה מ־1, שווה ל־1 או גדולה מ־1?'})[q.kind],
-    make(level){
-      if (level === 1){
+                whole: 'כמה זה? (מספר שלם)', vs1: 'התוצאה קטנה מ־1, שווה ל־1 או גדולה מ־1?',
+                word: 'בעיה מילולית: כתבי את התשובה כשבר'})[q.kind],
+    make(){
+      const kind = pick(['toFrac', 'toDiv', 'whole', 'whole', 'vs1', 'vs1', 'word', 'word']);
+      if (kind === 'toFrac' || kind === 'toDiv'){
         const b = rand(2, 12), a = Math.random() < 0.08 ? 0 : rand(1, 15);
-        return {kind: pick(['toFrac', 'toDiv']), a, b};
+        return {kind, a, b};
       }
-      if (level === 2){
-        const b = Math.random() < 0.2 ? 1 : rand(2, 9), k = rand(1, 9);
-        return {kind: 'whole', a: k * b, b, k};
+      if (kind === 'whole'){                         // half small, half up to the end of the times table
+        const big = Math.random() < 0.5;
+        const b = big ? rand(3, 10) : (Math.random() < 0.2 ? 1 : rand(2, 5)), k = big ? rand(4, 10) : rand(1, 5);
+        return {kind, a: k * b, b, k};
       }
-      const b = rand(2, 12), r = Math.random();
-      const a = r < 0.4 ? rand(1, b - 1) : r < 0.6 ? b : rand(b + 1, b * 4);
-      return {kind: 'vs1', a, b, asDiv: Math.random() < 0.5, answer: sign(a, b, 1, 1)};
+      if (kind === 'vs1'){
+        const b = rand(2, 12), r = Math.random();
+        const a = r < 0.4 ? rand(1, b - 1) : r < 0.6 ? b : rand(b + 1, b * 4);
+        return {kind, a, b, asDiv: Math.random() < 0.5, answer: sign(a, b, 1, 1)};
+      }
+      const story = pick(STORIES), b = rand(3, 8), a = rand(2, b - 1);   // a >= 2 so the Hebrew plural reads right
+      return {kind, a, b, text: story.text(a, b), unit: story.unit, one: story.one};
     },
     problemHTML(q){
       const div = (a, b) => `<span class="whole">${a}</span><span class="op">:</span><span class="whole">${b}</span>`;
@@ -227,6 +245,7 @@ const MODES = {
       if (q.kind === 'toFrac') return `${div(q.a, q.b)}<span class="op">=</span>${inputHTML()}`;
       if (q.kind === 'toDiv')  return `${fracHTML(q.a, q.b)}<span class="op">=</span>${pairInput}`;
       if (q.kind === 'whole')  return `${fracHTML(q.a, q.b)}<span class="op">=</span><input id="n" class="win" inputmode="numeric" pattern="[0-9]*" aria-label="תשובה" autocomplete="off">`;
+      if (q.kind === 'word')   return `<p class="story">${q.text}</p>${inputHTML()}`;
       return `${q.asDiv ? div(q.a, q.b) : fracHTML(q.a, q.b)}<span class="slot" id="slot">?</span><span class="whole">1</span>`;
     },
     check(q, n, m){
@@ -236,10 +255,14 @@ const MODES = {
     hint: q =>
       q.kind === 'toFrac' ? 'רמז: המספר שמחלקים עולה למעלה (מונה), והמספר שמחלקים בו יורד למטה (מכנה).'
     : q.kind === 'toDiv'  ? 'רמז: המונה (למעלה) הוא המספר שמחלקים, והמכנה (למטה) הוא המספר שמחלקים בו.'
+    : q.kind === 'word'   ? `רמז: מה מחלקים, ולכמה חלקים? זה תרגיל החילוק ${q.a} : ${q.b}.`
     : `רמז: ${q.a}/${q.b} זה ${q.a} : ${q.b}. כמה פעמים ${q.b} נכנס ב־${q.a}?`,
     explain(q){
       const {a, b} = q;
       const wholes = (count, d) => count > 0 && count <= 5 && d > 1 && d <= 12 ? barsHTML(Array.from({length: count}, () => [d, d]), true) : '';
+      if (q.kind === 'word')
+        return barsHTML([[a, b]]) + `<div class="why"><p>מחלקים ${a} ${q.unit} ל־${b} חלקים שווים:</p>
+          <span class="m">${a} : ${b} = ${a}/${b}</span><p>התשובה: <span class="mi">${a}/${b}</span> ${q.one}.</p></div>`;
       if (q.kind === 'toFrac' || q.kind === 'toDiv')
         return `<div class="why"><p>קו השבר הוא סימן חילוק:</p><span class="m">${a} : ${b} = ${a}/${b}</span>
           <p>המונה (${a}) הוא המספר שמחלקים, והמכנה (${b}) הוא המספר שמחלקים בו.</p></div>`;
@@ -485,6 +508,7 @@ function render(){
   $('ask').textContent = typeof M.ask === 'function' ? M.ask(state.q) : M.ask;
   $('problem').classList.toggle('dense', !!(M.dense && M.dense(state.q)));
   document.querySelectorAll('.levels button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === lv));
+  document.querySelector('.levels').hidden = !!M.noLevels;      // some topics have no levels
   $('score').textContent = state.score;
   $('streak').textContent = state.streak;
   $('problem').innerHTML = M.problemHTML(state.q);
@@ -512,10 +536,10 @@ function finish(points, text, cls){
   if (points > 0){ state.score += points; state.streak++; } else state.streak = 0;
 
   // ADAPTIVE DIFFICULTY: 3 right on first try -> level up; 2 misses in a row -> level down
-  const lv = state.level[state.mode];
+  const lv = MODES[state.mode].noLevels ? 0 : state.level[state.mode];   // 0 = topic without levels
   if (firstTry){ state.runRight++; state.runWrong = 0; } else { state.runWrong += points > 0 ? 0 : 1; state.runRight = 0; }
-  if (state.runRight >= 3 && lv < 3){ state.level[state.mode]++; state.runRight = 0; toast('עלית לרמה ' + NAMES[lv + 1] + '! 🚀'); }
-  if (state.runWrong >= 2 && lv > 1){ state.level[state.mode]--; state.runWrong = 0; toast('נתרגל קצת ברמה ' + NAMES[lv - 1]); }
+  if (lv && state.runRight >= 3 && lv < 3){ state.level[state.mode]++; state.runRight = 0; toast('עלית לרמה ' + NAMES[lv + 1] + '! 🚀'); }
+  if (lv && state.runWrong >= 2 && lv > 1){ state.level[state.mode]--; state.runWrong = 0; toast('נתרגל קצת ברמה ' + NAMES[lv - 1]); }
   save();
 
   setMsg(text, cls);
