@@ -60,7 +60,11 @@ nav button[aria-pressed=true]{background:#fff;color:#1b1f3a}
 main{background:var(--card);border-radius:28px;padding:clamp(18px,5vw,30px);box-shadow:0 14px 0 rgba(0,0,0,.18)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .ask{margin:0;color:var(--soft);font-size:16px}
-.level{font-weight:800;color:var(--brand);font-size:15px;white-space:nowrap}
+/* level picker: a smaller second row under the topics - works for every topic */
+.levels{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin:-4px 0 12px}
+.levels span{color:#fff;font-weight:600;padding-inline:6px 2px}
+.levels button{min-height:44px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:600;font-size:16px}
+.levels button[aria-pressed=true]{background:var(--sun);color:#1b1f3a}
 
 /* Maths is written left-to-right even inside Hebrew, so math rows override the page direction */
 .problem{direction:ltr;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
@@ -133,10 +137,16 @@ button:focus-visible{outline:4px solid var(--brand);outline-offset:3px}
     <button data-mode="add">חיבור</button>
   </nav>
 
+  <div class="levels" role="group" aria-label="רמת קושי">
+    <span>רמה</span>
+    <button data-level="1">קל</button>
+    <button data-level="2">בינוני</button>
+    <button data-level="3">קשה</button>
+  </div>
+
   <main>
     <div class="top">
       <p class="ask" id="ask"></p>
-      <span class="level" id="level"></span>
     </div>
     <div class="problem" id="problem"></div>
     <div id="answer"></div>
@@ -294,6 +304,7 @@ const state = {
   q: null, tries: 0, done: false
 };
 
+const NAMES = {1: 'קל', 2: 'בינוני', 3: 'קשה'};
 const KEY = 'fractions-v2';
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('fractions-v1') || '{}');
@@ -330,7 +341,7 @@ function render(){
   const M = MODES[state.mode], lv = state.level[state.mode];
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
   $('ask').textContent = M.ask;
-  $('level').textContent = 'רמה ' + lv + ' ' + '★'.repeat(lv) + '☆'.repeat(3 - lv);
+  document.querySelectorAll('.levels button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === lv));
   $('score').textContent = state.score;
   $('streak').textContent = state.streak;
   $('problem').innerHTML = M.problemHTML(state.q);
@@ -359,8 +370,8 @@ function finish(points, text, cls){
   // ADAPTIVE DIFFICULTY: 3 right on first try -> level up; 2 misses in a row -> level down
   const lv = state.level[state.mode];
   if (firstTry){ state.runRight++; state.runWrong = 0; } else { state.runWrong += points > 0 ? 0 : 1; state.runRight = 0; }
-  if (state.runRight >= 3 && lv < 3){ state.level[state.mode]++; state.runRight = 0; toast('עלית לרמה ' + (lv + 1) + '! 🚀'); }
-  if (state.runWrong >= 2 && lv > 1){ state.level[state.mode]--; state.runWrong = 0; toast('נתרגל קצת ברמה ' + (lv - 1)); }
+  if (state.runRight >= 3 && lv < 3){ state.level[state.mode]++; state.runRight = 0; toast('עלית לרמה ' + NAMES[lv + 1] + '! 🚀'); }
+  if (state.runWrong >= 2 && lv > 1){ state.level[state.mode]--; state.runWrong = 0; toast('נתרגל קצת ברמה ' + NAMES[lv - 1]); }
   save();
 
   setMsg(text, cls);
@@ -416,6 +427,16 @@ document.querySelector('nav').addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn || btn.dataset.mode === state.mode) return;
   state.mode = btn.dataset.mode; state.runRight = state.runWrong = 0;
+  save(); newQuestion();
+});
+// LEVEL PICKER: she can move up or down any time, and gets a new question at that level
+document.querySelector('.levels').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const lv = +btn.dataset.level;
+  if (lv === state.level[state.mode]) return;
+  state.level[state.mode] = lv;
+  state.runRight = state.runWrong = 0;      // start counting fresh at the new level
   save(); newQuestion();
 });
 $('next').addEventListener('click', newQuestion);
