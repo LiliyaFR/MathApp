@@ -17,7 +17,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math practice - fractions</title>
-<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with four exercise types: comparing two fractions, simplifying a fraction, adding fractions, and mixed numbers with improper fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
+<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with five exercise types: fractions as division, comparing two fractions, simplifying a fraction, adding fractions, and mixed numbers with improper fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 
@@ -52,7 +52,7 @@ h1{font-size:clamp(24px,6vw,32px);line-height:1.05;margin:0;font-weight:800}
 .pill b{color:var(--sun)}
 
 /* mode tabs: a "segmented control" */
-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.18);
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.18);
   padding:6px;border-radius:20px;margin-bottom:12px}
 nav button{min-height:48px;border-radius:15px;background:transparent;color:#fff;font-weight:600;font-size:16px;padding:0 2px}
 nav button[aria-pressed=true]{background:#fff;color:#1b1f3a}
@@ -141,6 +141,7 @@ button:focus-visible{outline:4px solid var(--brand);outline-offset:3px}
   </header>
 
   <nav aria-label="סוג תרגיל">
+    <button data-mode="divide">שבר כחילוק</button>
     <button data-mode="compare">השוואה</button>
     <button data-mode="simplify">צמצום</button>
     <button data-mode="add">חיבור</button>
@@ -198,6 +199,61 @@ const f = (a, b) => `<span class="mi">${a}/${b}</span>`;
    Adding a new exercise later = adding one more object.
    ============================================================ */
 const MODES = {
+
+  /* ---------- 0. FRACTION AS DIVISION (workbook topic 5) ----------
+     easy:   3 : 7 = 3/7   and   5/7 = 5 : 7
+     medium: fractions that are whole numbers  (12/4 = 3)
+     hard:   is it less than 1, equal to 1, or more than 1?        */
+  divide: {
+    input: q => q.kind === 'vs1' ? 'choice' : 'fraction',
+    ask: q => ({toFrac: 'כתבי את תרגיל החילוק כשבר', toDiv: 'כתבי את השבר כתרגיל חילוק',
+                whole: 'כמה זה? (מספר שלם)', vs1: 'התוצאה קטנה מ־1, שווה ל־1 או גדולה מ־1?'})[q.kind],
+    make(level){
+      if (level === 1){
+        const b = rand(2, 12), a = Math.random() < 0.08 ? 0 : rand(1, 15);
+        return {kind: pick(['toFrac', 'toDiv']), a, b};
+      }
+      if (level === 2){
+        const b = Math.random() < 0.2 ? 1 : rand(2, 9), k = rand(1, 9);
+        return {kind: 'whole', a: k * b, b, k};
+      }
+      const b = rand(2, 12), r = Math.random();
+      const a = r < 0.4 ? rand(1, b - 1) : r < 0.6 ? b : rand(b + 1, b * 4);
+      return {kind: 'vs1', a, b, asDiv: Math.random() < 0.5, answer: sign(a, b, 1, 1)};
+    },
+    problemHTML(q){
+      const div = (a, b) => `<span class="whole">${a}</span><span class="op">:</span><span class="whole">${b}</span>`;
+      const pairInput = `<input id="n" class="win" inputmode="numeric" pattern="[0-9]*" aria-label="המספר שמחלקים" autocomplete="off"><span class="op">:</span><input id="m" class="win" inputmode="numeric" pattern="[0-9]*" aria-label="המספר שמחלקים בו" autocomplete="off">`;
+      if (q.kind === 'toFrac') return `${div(q.a, q.b)}<span class="op">=</span>${inputHTML()}`;
+      if (q.kind === 'toDiv')  return `${fracHTML(q.a, q.b)}<span class="op">=</span>${pairInput}`;
+      if (q.kind === 'whole')  return `${fracHTML(q.a, q.b)}<span class="op">=</span><input id="n" class="win" inputmode="numeric" pattern="[0-9]*" aria-label="תשובה" autocomplete="off">`;
+      return `${q.asDiv ? div(q.a, q.b) : fracHTML(q.a, q.b)}<span class="slot" id="slot">?</span><span class="whole">1</span>`;
+    },
+    check(q, n, m){
+      if (q.kind === 'whole') return n * q.b === q.a ? 'ok' : 'wrong';
+      return same(n, m, q.a, q.b) ? 'ok' : 'wrong';
+    },
+    hint: q =>
+      q.kind === 'toFrac' ? 'רמז: המספר שמחלקים עולה למעלה (מונה), והמספר שמחלקים בו יורד למטה (מכנה).'
+    : q.kind === 'toDiv'  ? 'רמז: המונה (למעלה) הוא המספר שמחלקים, והמכנה (למטה) הוא המספר שמחלקים בו.'
+    : `רמז: ${q.a}/${q.b} זה ${q.a} : ${q.b}. כמה פעמים ${q.b} נכנס ב־${q.a}?`,
+    explain(q){
+      const {a, b} = q;
+      const wholes = (count, d) => count > 0 && count <= 5 && d > 1 && d <= 12 ? barsHTML(Array.from({length: count}, () => [d, d]), true) : '';
+      if (q.kind === 'toFrac' || q.kind === 'toDiv')
+        return `<div class="why"><p>קו השבר הוא סימן חילוק:</p><span class="m">${a} : ${b} = ${a}/${b}</span>
+          <p>המונה (${a}) הוא המספר שמחלקים, והמכנה (${b}) הוא המספר שמחלקים בו.</p></div>`;
+      if (q.kind === 'whole')
+        return wholes(q.k, b) + `<div class="why"><span class="m">${a}/${b} = ${a} : ${b} = ${q.k}</span>
+          <p>בדיקה: <span class="mi">${q.k} × ${b} = ${a}</span> ✔</p></div>`;
+      const text = {'<': 'המונה קטן מהמכנה, אז התוצאה <b>קטנה מ־1</b> (פחות משלם אחד).',
+                    '=': 'המונה שווה למכנה, אז התוצאה <b>שווה ל־1</b> (בדיוק שלם אחד).',
+                    '>': 'המונה גדול מהמכנה, אז התוצאה <b>גדולה מ־1</b> (יותר משלם אחד).'}[q.answer];
+      const W = Math.floor(a / b), r = a % b;
+      const bars = barsHTML(Array.from({length: W}, () => [b, b]).concat(r || !W ? [[r, b]] : []), true);
+      return bars + `<div class="why"><p>משווים את המונה למכנה:</p><span class="m">${a} ${q.answer} ${b}</span><p>${text}</p></div>`;
+    }
+  },
 
   /* ---------- 1. COMPARE ---------- */
   compare: {
@@ -379,7 +435,7 @@ const MODES = {
    ============================================================ */
 const state = {
   mode: 'compare',
-  level: {compare: 1, simplify: 1, add: 1, mixed: 1},
+  level: {divide: 1, compare: 1, simplify: 1, add: 1, mixed: 1},
   runRight: 0, runWrong: 0,      // for the adaptive level
   score: 0, streak: 0,
   q: null, tries: 0, done: false
@@ -432,12 +488,13 @@ function render(){
   $('score').textContent = state.score;
   $('streak').textContent = state.streak;
   $('problem').innerHTML = M.problemHTML(state.q);
-  $('answer').innerHTML = M.input === 'choice'
+  const input = typeof M.input === 'function' ? M.input(state.q) : M.input;   // some topics mix answer types
+  $('answer').innerHTML = input === 'choice'
     ? `<div class="choices">${['<', '=', '>'].map(s => `<button class="choice" data-sign="${s}">${s === '<' ? '&lt;' : s === '>' ? '&gt;' : '='}</button>`).join('')}</div>`
     : `<button class="big alt" id="check">בדיקה</button>`;
   setMsg('');
   $('explain').classList.remove('show');
-  if (M.input === 'fraction') ($('w') || $('n')).focus();
+  if (input === 'fraction') ($('w') || $('n')).focus();
 }
 
 /* ============================================================
@@ -483,9 +540,10 @@ function onChoice(s){
 // simplify / add: up to 2 tries, with a hint after the first miss
 function onCheck(){
   if (state.done) return;
-  const n = parseInt($('n').value, 10), m = parseInt($('m').value, 10);
+  const n = parseInt($('n').value, 10), m = $('m') ? parseInt($('m').value, 10) : 1;
   const w = $('w') ? (parseInt($('w').value, 10) || 0) : 0;      // whole part, only in mixed numbers
-  if (!n || !m){ setMsg('צריך למלא מונה ומכנה', 'hint'); return; }
+  if (isNaN(n) || isNaN(m)){ setMsg('צריך למלא את כל התיבות', 'hint'); return; }
+  if (m === 0){ setMsg('אי אפשר לחלק ב־0', 'hint'); return; }
   const M = MODES[state.mode], r = M.check(state.q, n, m, w);
   if (r === 'same'){ setMsg('זה השבר המקורי. נסי לחלק את שניהם באותו מספר', 'hint'); return; }
   if (r === 'notMixed'){ setMsg('הערך נכון, אבל השבר עדיין גדול מ־1. הוציאי ממנו שלמים 💪', 'hint'); return; }
@@ -511,7 +569,7 @@ $('answer').addEventListener('click', e => {
 $('problem').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'w') $('n').focus();
-  else if (e.target.id === 'n' && !$('m').value) $('m').focus(); else onCheck();
+  else if (e.target.id === 'n' && $('m') && !$('m').value) $('m').focus(); else onCheck();
 });
 document.querySelector('nav').addEventListener('click', e => {
   const btn = e.target.closest('button');
