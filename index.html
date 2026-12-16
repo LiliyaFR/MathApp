@@ -1,35 +1,37 @@
 <!DOCTYPE html>
 <!--
   ============================================================
-  STAGE 2 - "Which fraction is bigger?"
-  One HTML file = the whole app. It has 3 layers:
+  STAGE 3 - Fractions practice: compare, simplify, add
+  One HTML file = the whole app. 3 layers:
     1. HTML  (structure)  - WHAT is on the screen
     2. CSS   (style)      - HOW it looks
     3. JS    (behavior)   - WHAT HAPPENS when she taps
-  lang="he" + dir="rtl" tell the browser: Hebrew, right-to-left.
+  New in this stage:
+    - 3 exercise types ("modes")
+    - 3 difficulty levels that ADAPT to her (3 right in a row = level up)
+    - a second try with a hint before showing the solution
   ============================================================
 -->
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- viewport: makes the page fit a phone screen instead of a shrunken desktop page -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math practice - fractions</title>
-<meta name="claude:search" content="A Hebrew, right-to-left math practice app for children. The player compares two fractions by tapping less-than, equal or greater-than, then sees both fractions drawn as bars and converted to a common denominator. Tracks score and a streak of correct answers. Similar to a flashcard drill or a kids' math game.">
-<!-- Rubik: a friendly Google font that supports Hebrew -->
+<meta name="claude:search" content="A Hebrew, right-to-left fractions practice app for children with three exercise types: comparing two fractions, simplifying a fraction, and adding fractions. Difficulty adapts automatically across three levels, wrong answers get a hint and a second try, and each answer is explained step by step with bars and common denominators. Similar to a flashcard drill or a kids' math game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 
 <style>
-/* ---------- CSS: design "variables" so colours live in ONE place ---------- */
+/* ---------- design variables: colours live in ONE place ---------- */
 :root{
   color-scheme:light dark;
-  --bg:light-dark(#2f5bea,#16245e);     /* dominant: strong blue */
+  --bg:light-dark(#2f5bea,#16245e);
   --card:light-dark(#ffffff,#1e2a55);
   --ink:light-dark(#1b1f3a,#f2f4ff);
   --soft:light-dark(#5b6283,#aab2d8);
-  --sun:#ffd23f;                         /* accent: yellow */
-  --coral:#ff6b4a;                       /* support: coral */
+  --tint:light-dark(#f3f5ff,#26335f);
+  --sun:#ffd23f;
+  --coral:#ff6b4a;
   --ok:#19a974;
   --bad:#e5484d;
   --line:light-dark(#e3e6f3,#33406e);
@@ -40,247 +42,379 @@
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);
   font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
   display:flex;flex-direction:column;align-items:center;padding:16px}
+.wrap{width:100%;max-width:560px}
 
-/* top bar: title + score */
-header{width:100%;max-width:560px;display:flex;justify-content:space-between;
-  align-items:center;color:#fff;margin-bottom:14px}
-h1{font-size:clamp(24px,6vw,34px);line-height:1.05;margin:0;font-weight:800}
-.stats{display:flex;gap:8px}
-.pill{background:rgba(255,255,255,.16);border-radius:99px;padding:6px 12px;
-  font-weight:600;font-size:15px;white-space:nowrap}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;margin-bottom:12px}
+h1{font-size:clamp(24px,6vw,32px);line-height:1.05;margin:0;font-weight:800}
+.stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{background:rgba(255,255,255,.16);border-radius:99px;padding:6px 12px;font-weight:600;font-size:15px;white-space:nowrap}
 .pill b{color:var(--sun)}
 
-/* the main card */
-main{width:100%;max-width:560px;background:var(--card);border-radius:28px;
-  padding:clamp(18px,5vw,32px);box-shadow:0 14px 0 rgba(0,0,0,.18)}
-.ask{margin:0 0 6px;color:var(--soft);font-size:16px;text-align:center}
+/* mode tabs: a "segmented control" */
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.18);
+  padding:6px;border-radius:20px;margin-bottom:12px}
+nav button{min-height:48px;border-radius:15px;background:transparent;color:#fff;font-weight:600;font-size:17px}
+nav button[aria-pressed=true]{background:#fff;color:#1b1f3a}
 
-/* Maths is written left-to-right even inside Hebrew text,
-   so this one row overrides the page direction. */
-.problem{direction:ltr;display:flex;justify-content:center;align-items:center;
-  gap:clamp(14px,6vw,36px);margin:10px 0 22px}
-.frac{display:inline-flex;flex-direction:column;align-items:center;
-  font-weight:800;font-size:clamp(40px,13vw,64px);line-height:1}
-.frac span:first-child{border-bottom:5px solid currentColor;padding:0 8px 4px}
-.frac span:last-child{padding-top:4px}
-.slot{width:clamp(56px,16vw,76px);height:clamp(56px,16vw,76px);border-radius:18px;
-  border:4px dashed var(--line);display:grid;place-items:center;
-  font-size:40px;font-weight:800;color:var(--coral)}
+main{background:var(--card);border-radius:28px;padding:clamp(18px,5vw,30px);box-shadow:0 14px 0 rgba(0,0,0,.18)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ask{margin:0;color:var(--soft);font-size:16px}
+.level{font-weight:800;color:var(--coral);font-size:15px;white-space:nowrap}
 
-/* the three answer buttons */
-.choices{direction:ltr;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+/* Maths is written left-to-right even inside Hebrew, so math rows override the page direction */
+.problem{direction:ltr;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
+  gap:clamp(10px,4vw,26px);margin:14px 0 22px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;font-weight:800;
+  font-size:clamp(38px,12vw,60px);line-height:1}
+.frac>:first-child{border-bottom:5px solid currentColor;padding:0 8px 4px}
+.frac>:last-child{padding-top:4px}
+.op{font-size:clamp(34px,10vw,50px);font-weight:800}
+.slot{width:clamp(56px,16vw,74px);height:clamp(56px,16vw,74px);border-radius:18px;
+  border:4px dashed var(--line);display:grid;place-items:center;font-size:40px;font-weight:800;color:var(--coral)}
+
+/* fraction answer boxes */
+.frac input{width:clamp(70px,20vw,96px);font:inherit;font-size:clamp(30px,9vw,44px);text-align:center;
+  border:3px solid var(--line);border-radius:14px;background:var(--tint);color:var(--ink);padding:2px 0}
+.frac input:focus{outline:none;border-color:var(--coral)}
+.frac.in>:first-child{border:0;padding:0 0 6px;border-bottom:5px solid currentColor;margin-bottom:6px}
+.frac.in>:last-child{padding:0}
+
 button{font:inherit;cursor:pointer;border:0;border-radius:18px}
-.choice{min-height:72px;font-size:38px;font-weight:800;background:var(--sun);color:#1b1f3a;
-  box-shadow:0 6px 0 #d9a800;transition:transform .08s}
-.choice:active{transform:translateY(4px);box-shadow:0 2px 0 #d9a800}
-.choice:disabled{opacity:.45;cursor:default}
 button:focus-visible{outline:4px solid var(--coral);outline-offset:3px}
+.choices{direction:ltr;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.choice{min-height:72px;font-size:38px;font-weight:800;background:var(--sun);color:#1b1f3a;box-shadow:0 6px 0 #d9a800}
+.choice:active,.big:active{transform:translateY(4px)}
+.choice:disabled{opacity:.45;cursor:default}
+.big{width:100%;min-height:60px;font-size:22px;font-weight:800;color:#fff;background:var(--coral);box-shadow:0 6px 0 #c94a2e}
+.big.alt{background:var(--sun);color:#1b1f3a;box-shadow:0 6px 0 #d9a800}
 
-/* feedback area (hidden until she answers) */
-#feedback{margin-top:22px;display:none}
-#feedback.show{display:block}
-.verdict{font-size:24px;font-weight:800;text-align:center;margin:0 0 14px}
-.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
-
-/* fraction bars: each bar is split into equal parts, some coloured in */
+/* feedback */
+#msg{min-height:1.5em;text-align:center;font-weight:800;font-size:21px;margin:16px 0 0}
+#msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}#msg.hint{color:var(--coral)}
+#explain{display:none;margin-top:14px}
+#explain.show{display:block}
 .bars{display:grid;gap:10px;margin-bottom:14px}
-.barrow{direction:ltr;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}
-.barrow .lbl{font-weight:800;font-size:20px;text-align:center}
-.bar{display:flex;height:34px;border-radius:10px;overflow:hidden;border:3px solid var(--ink)}
+.barrow{direction:ltr;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center}
+.barrow .lbl{font-weight:800;font-size:19px;text-align:center}
+.bar{display:flex;height:32px;border-radius:10px;overflow:hidden;border:3px solid var(--ink)}
 .bar i{flex:1;border-inline-end:2px solid var(--ink)}
 .bar i:last-child{border:0}
 .bar i.on{background:var(--coral)}
 .bar.two i.on{background:var(--bg)}
-.why{background:light-dark(#f3f5ff,#26335f);border-radius:16px;padding:12px 16px;margin:0 0 16px}
-.why .math{direction:ltr;display:block;text-align:center;font-weight:800;font-size:20px;margin:6px 0}
-#next{width:100%;min-height:60px;background:var(--coral);color:#fff;font-size:22px;font-weight:800;
-  box-shadow:0 6px 0 #c94a2e}
+.why{background:var(--tint);border-radius:16px;padding:12px 16px;margin:0 0 16px}
+.why p{margin:4px 0}
+.m{direction:ltr;unicode-bidi:isolate;display:block;text-align:center;font-weight:800;font-size:20px;margin:4px 0}
+.mi{direction:ltr;unicode-bidi:isolate;font-weight:800}
+#toast{position:fixed;inset-inline:0;top:16px;margin:auto;width:max-content;max-width:90vw;background:var(--sun);color:#1b1f3a;
+  font-weight:800;padding:10px 18px;border-radius:99px;box-shadow:0 6px 18px rgba(0,0,0,.25);
+  transform:translateY(-120px);transition:transform .3s}
+#toast.show{transform:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 
 <body>
-<!-- ---------- HTML: the skeleton. JS fills in the numbers. ---------- -->
-<header>
-  <h1>איזה שבר גדול יותר?</h1>
-  <div class="stats">
-    <span class="pill">נקודות <b id="score">0</b></span>
-    <span class="pill">ברצף <b id="streak">0</b></span>
-  </div>
-</header>
+<div class="wrap">
+  <header>
+    <h1>מתרגלים שברים</h1>
+    <div class="stats">
+      <span class="pill">נקודות <b id="score">0</b></span>
+      <span class="pill">ברצף <b id="streak">0</b></span>
+    </div>
+  </header>
 
-<main>
-  <p class="ask">בחרי את הסימן הנכון</p>
+  <nav aria-label="סוג תרגיל">
+    <button data-mode="compare">השוואה</button>
+    <button data-mode="simplify">צמצום</button>
+    <button data-mode="add">חיבור</button>
+  </nav>
 
-  <div class="problem">
-    <span class="frac" id="f1"><span></span><span></span></span>
-    <span class="slot" id="slot">?</span>
-    <span class="frac" id="f2"><span></span><span></span></span>
-  </div>
-
-  <div class="choices">
-    <button class="choice" data-sign="<" aria-label="קטן מ">&lt;</button>
-    <button class="choice" data-sign="=" aria-label="שווה">=</button>
-    <button class="choice" data-sign=">" aria-label="גדול מ">&gt;</button>
-  </div>
-
-  <section id="feedback" aria-live="polite">
-    <p class="verdict" id="verdict"></p>
-    <div class="bars" id="bars"></div>
-    <div class="why" id="why"></div>
-    <button id="next">תרגיל הבא ←</button>
-  </section>
-</main>
+  <main>
+    <div class="top">
+      <p class="ask" id="ask"></p>
+      <span class="level" id="level"></span>
+    </div>
+    <div class="problem" id="problem"></div>
+    <div id="answer"></div>
+    <p id="msg" aria-live="polite"></p>
+    <section id="explain">
+      <div id="explainBody"></div>
+      <button class="big" id="next">תרגיל הבא ←</button>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
 
 <script>
-{ // the curly braces keep our variables private to this block
+{
+/* ============================================================
+   PART 1 - MATH HELPERS (pure functions, no screen code)
+   ============================================================ */
+const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const pick = arr => arr[rand(0, arr.length - 1)];
+const gcd  = (x, y) => y === 0 ? x : gcd(y, x % y);     // greatest common divisor
+const lcm  = (x, y) => x * y / gcd(x, y);                // least common multiple
+const same = (a, b, c, d) => a * d === c * b;            // are a/b and c/d equal?
+const sign = (a, b, c, d) => a * d > c * b ? '>' : a * d < c * b ? '<' : '=';
+
+// a random fraction p/q that is already in lowest terms
+function properFraction(qMin, qMax){
+  let p, q;
+  do { q = rand(qMin, qMax); p = rand(1, q - 1); } while (gcd(p, q) !== 1);
+  return [p, q];
+}
+
+// "a/b" as text, wrapped so it always reads left-to-right
+const f = (a, b) => `<span class="mi">${a}/${b}</span>`;
 
 /* ============================================================
-   JS PART 1 - STATE
-   "State" = everything the app needs to remember right now.
-   The screen is just a picture OF the state.
+   PART 2 - EXERCISES
+   Each mode is an object with the same "shape" (an interface,
+   in .NET terms): title, make(level), and explain(q).
+   Adding a new exercise later = adding one more object.
    ============================================================ */
-const state = {
-  a:1, b:2,        // first fraction  a/b
-  c:1, d:3,        // second fraction c/d
-  answered:false,
-  score:0,
-  streak:0
+const MODES = {
+
+  /* ---------- 1. COMPARE ---------- */
+  compare: {
+    ask: 'בחרי את הסימן הנכון',
+    input: 'choice',
+    make(level){
+      let a, b, c, d;
+      const r = Math.random();
+      if (r < 0.22){                                 // equal fractions, e.g. 2/3 and 8/12
+        [a, b] = properFraction(2, level === 1 ? 6 : 9);
+        const k = rand(2, level === 1 ? 3 : 5);
+        [c, d] = [a * k, b * k];
+      } else if (level >= 2 && r < 0.45){            // same top OR same bottom - a "trick" idea
+        if (Math.random() < 0.5){ b = d = rand(5, 15); a = rand(1, b - 1); do c = rand(1, d - 1); while (c === a); }
+        else { a = c = rand(1, 6); b = rand(a + 1, 15); do d = rand(a + 1, 15); while (d === b); }
+      } else if (level === 3){                       // very close fractions, e.g. 5/7 vs 7/10
+        [a, b] = properFraction(5, 15);
+        d = rand(5, 15);
+        c = Math.min(d - 1, Math.max(1, Math.round(a * d / b) + pick([-1, 0, 1])));
+        if (same(a, b, c, d) || (a === c && b === d)) return this.make(level);
+      } else {
+        const max = level === 1 ? 9 : 12;
+        [a, b] = [rand(1, max - 1), 0]; b = rand(a + 1, max);
+        do { d = rand(2, max); c = rand(1, d - 1); } while (c === a && d === b);
+      }
+      if (Math.random() < 0.5) [a, b, c, d] = [c, d, a, b];   // random side - the bug she found!
+      return {a, b, c, d, answer: sign(a, b, c, d)};
+    },
+    problemHTML: q => `${fracHTML(q.a, q.b)}<span class="slot" id="slot">?</span>${fracHTML(q.c, q.d)}`,
+    explain(q){
+      const {a, b, c, d, answer} = q, L = lcm(b, d), a2 = a * L / b, c2 = c * L / d;
+      let why;
+      if (b === d) why = `<p>המכנים שווים, אז משווים רק את המונים:</p><span class="m">${a} ${answer} ${c}</span>`;
+      else if (a === c) why = `<p>המונים שווים! כשמחלקים לחלקים <b>יותר</b>, כל חלק <b>יותר קטן</b>.</p><span class="m">${a}/${b} ${answer} ${c}/${d}</span>`;
+      else why = `<p>נביא את שניהם למכנה משותף ${L}:</p>
+        <span class="m">${b === L ? `${a}/${b}` : `${a}/${b} = ${a2}/${L}`}</span>
+        <span class="m">${d === L ? `${c}/${d}` : `${c}/${d} = ${c2}/${L}`}</span>
+        <p>עכשיו משווים את המונים:</p><span class="m">${a2} ${answer} ${c2}</span>`;
+      return barsHTML([[a, b], [c, d]]) + `<div class="why">${why}</div>`;
+    }
+  },
+
+  /* ---------- 2. SIMPLIFY ---------- */
+  simplify: {
+    ask: 'צמצמי עד הסוף',
+    input: 'fraction',
+    make(level){
+      const [p, q] = properFraction(2, [6, 10, 12][level - 1]);
+      const k = level === 3 ? pick([6, 8, 9, 10, 12, 15]) : rand(2, level === 1 ? 5 : 8);
+      return {a: p * k, b: q * k, p, q};          // she sees a/b, the answer is p/q
+    },
+    problemHTML: q => `${fracHTML(q.a, q.b)}<span class="op">=</span>${inputHTML()}`,
+    check(q, n, m){
+      if (!same(n, m, q.a, q.b)) return 'wrong';
+      if (n === q.a && m === q.b) return 'same';  // she copied the original
+      if (gcd(n, m) !== 1) return 'more';         // correct, but not fully simplified
+      return 'ok';
+    },
+    hint: q => `רמז: איזה מספר מחלק גם את ${q.a} וגם את ${q.b}? נסי 2, 3 או 5.`,
+    explain(q){
+      const g = q.a / q.p;
+      return `<div class="why">
+        <p>המספר הגדול ביותר שמחלק גם את ${q.a} וגם את ${q.b} הוא <b>${g}</b>.</p>
+        <p>מחלקים את המונה ואת המכנה ב־${g}:</p>
+        <span class="m">${q.a} ÷ ${g} = ${q.p}</span><span class="m">${q.b} ÷ ${g} = ${q.q}</span>
+        <span class="m">${q.a}/${q.b} = ${q.p}/${q.q}</span></div>`;
+    }
+  },
+
+  /* ---------- 3. ADD ---------- */
+  add: {
+    ask: 'כמה זה ביחד?',
+    input: 'fraction',
+    make(level){
+      let a, b, c, d;
+      if (level === 1){ b = d = rand(3, 12); a = rand(1, b - 2); c = rand(1, b - 1 - a); }
+      else if (level === 2){ b = rand(2, 6); d = b * rand(2, 3); a = rand(1, b - 1); c = rand(1, d - 1); }
+      else { do { b = rand(2, 10); d = rand(2, 10); } while (b === d || b % d === 0 || d % b === 0);
+             a = rand(1, b - 1); c = rand(1, d - 1); }
+      if (Math.random() < 0.5) [a, b, c, d] = [c, d, a, b];
+      const L = lcm(b, d), top = a * L / b + c * L / d, g = gcd(top, L);
+      return {a, b, c, d, L, top, p: top / g, q: L / g};
+    },
+    problemHTML: q => `${fracHTML(q.a, q.b)}<span class="op">+</span>${fracHTML(q.c, q.d)}<span class="op">=</span>${inputHTML()}`,
+    check(q, n, m){
+      if (!same(n, m, q.p, q.q)) return 'wrong';
+      return gcd(n, m) === 1 ? 'ok' : 'okNotSimple';
+    },
+    hint: q => q.b === q.d
+      ? 'רמז: כשהמכנים שווים, מחברים רק את המונים. המכנה נשאר אותו דבר.'
+      : `רמז: קודם צריך מכנה משותף. איזה מספר מתחלק גם ב־${q.b} וגם ב־${q.d}?`,
+    explain(q){
+      const {a, b, c, d, L, top, p, q: qq} = q, a2 = a * L / b, c2 = c * L / d;
+      const whole = p === qq ? '<p>וזה בדיוק שלם אחד! 🎯</p>'
+        : p > qq ? `<p>וזה יותר משלם אחד: ${Math.floor(p / qq)} שלם ועוד ${f(p % qq, qq)}</p>` : '';
+      return `<div class="why">
+        ${b === d ? '<p>המכנים שווים, אז מחברים את המונים:</p>'
+                  : `<p>1. מכנה משותף: <b>${L}</b></p><span class="m">${a}/${b} = ${a2}/${L} &nbsp; ${c}/${d} = ${c2}/${L}</span><p>2. מחברים את המונים:</p>`}
+        <span class="m">${a2}/${L} + ${c2}/${L} = ${top}/${L}</span>
+        ${top !== p ? `<p>${b === d ? '' : '3. '}מצמצמים:</p><span class="m">${top}/${L} = ${p}/${qq}</span>` : ''}
+        ${whole}</div>`;
+    }
+  }
 };
 
-// Load saved score from the browser's memory (localStorage).
-// try/catch = "if this fails, don't crash, just carry on".
+/* ============================================================
+   PART 3 - STATE (+ saving to the browser)
+   ============================================================ */
+const state = {
+  mode: 'compare',
+  level: {compare: 1, simplify: 1, add: 1},
+  runRight: 0, runWrong: 0,      // for the adaptive level
+  score: 0, streak: 0,
+  q: null, tries: 0, done: false
+};
+
+const KEY = 'fractions-v2';
 try {
-  const saved = JSON.parse(localStorage.getItem('fractions-v1') || '{}');
-  state.score  = saved.score  || 0;
+  const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('fractions-v1') || '{}');
+  state.score = saved.score || 0;
   state.streak = saved.streak || 0;
+  if (saved.level) Object.assign(state.level, saved.level);
+  if (MODES[saved.mode]) state.mode = saved.mode;
 } catch(e) {}
-
-function save(){
-  try { localStorage.setItem('fractions-v1', JSON.stringify({score:state.score, streak:state.streak})); } catch(e) {}
-}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(
+  {score: state.score, streak: state.streak, level: state.level, mode: state.mode})); } catch(e) {} };
 
 /* ============================================================
-   JS PART 2 - PURE MATH LOGIC (no screen code here!)
-   Keeping logic separate from the screen = easy to test & reuse.
+   PART 4 - RENDER helpers
    ============================================================ */
-
-// random whole number between min and max (inclusive)
-const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-
-// greatest common divisor - we'll reuse it for "simplify" later
-const gcd = (x, y) => y === 0 ? x : gcd(y, x % y);
-// least common multiple - the smallest common denominator
-const lcm = (x, y) => x * y / gcd(x, y);
-
-// Which sign is correct? Compare a/b and c/d by cross-multiplying:
-// a/b > c/d  exactly when  a*d > c*b
-function correctSign(a, b, c, d){
-  const left = a * d, right = c * b;
-  return left > right ? '>' : left < right ? '<' : '=';
+const $ = id => document.getElementById(id);
+function fracHTML(top, bottom){ return `<span class="frac"><span>${top}</span><span>${bottom}</span></span>`; }
+function inputHTML(){
+  return `<span class="frac in">
+    <span><input id="n" inputmode="numeric" pattern="[0-9]*" aria-label="מונה" autocomplete="off"></span>
+    <span><input id="m" inputmode="numeric" pattern="[0-9]*" aria-label="מכנה" autocomplete="off"></span></span>`;
 }
-
-// Make a new question. About 1 in 5 are EQUAL fractions (e.g. 2/3 and 4/6),
-// because those teach the most.
-function newQuestion(){
-  const b = rand(2, 9), a = rand(1, b - 1);
-  let c, d;
-  if (Math.random() < 0.2){
-    const k = rand(2, 3);           // multiply top and bottom by the same number
-    c = a * k; d = b * k;
-  } else {
-    do { d = rand(2, 9); c = rand(1, d - 1); }
-    while (c === a && d === b);     // don't show the exact same fraction twice
-  }
-  Object.assign(state, {a, b, c, d, answered:false});
+function barsHTML(list){
+  return `<div class="bars">${list.map(([t, b], i) =>
+    `<div class="barrow"><span class="lbl">${t}/${b}</span><div class="bar ${i ? 'two' : ''}">${
+      Array.from({length: b}, (_, k) => `<i class="${k < t ? 'on' : ''}"></i>`).join('')}</div></div>`).join('')}</div>`;
 }
-
-/* ============================================================
-   JS PART 3 - RENDER: draw the state onto the screen
-   ============================================================ */
-const $ = id => document.getElementById(id);   // shortcut
-
-function setFrac(el, top, bottom){
-  el.children[0].textContent = top;
-  el.children[1].textContent = bottom;
+function toast(text){
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
 }
-
-// a bar split into `parts` pieces, with `filled` of them coloured
-function barHTML(filled, parts, cls){
-  let cells = '';
-  for (let i = 0; i < parts; i++) cells += `<i class="${i < filled ? 'on' : ''}"></i>`;
-  return `<div class="bar ${cls}">${cells}</div>`;
-}
+function setMsg(text, cls){ $('msg').textContent = text; $('msg').className = cls || ''; }
 
 function render(){
-  const {a, b, c, d} = state;
-  setFrac($('f1'), a, b);
-  setFrac($('f2'), c, d);
-  $('score').textContent  = state.score;
+  const M = MODES[state.mode], lv = state.level[state.mode];
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+  $('ask').textContent = M.ask;
+  $('level').textContent = 'רמה ' + lv + ' ' + '★'.repeat(lv) + '☆'.repeat(3 - lv);
+  $('score').textContent = state.score;
   $('streak').textContent = state.streak;
-  if (!state.answered){
-    $('slot').textContent = '?';
-    $('feedback').classList.remove('show');
-    document.querySelectorAll('.choice').forEach(btn => btn.disabled = false);
-  }
-}
-
-// After she answers: show right/wrong, the picture, and the "why".
-function showFeedback(picked){
-  const {a, b, c, d} = state;
-  const right = correctSign(a, b, c, d);
-  const ok = picked === right;
-
-  $('slot').textContent = right;
-  $('verdict').textContent = ok ? 'נכון! כל הכבוד 🎉' : 'לא הפעם - בואי נראה למה';
-  $('verdict').className = 'verdict ' + (ok ? 'ok' : 'bad');
-
-  // picture: two bars of the same length
-  $('bars').innerHTML =
-    `<div class="barrow"><span class="lbl">${a}/${b}</span>${barHTML(a, b, 'one')}</div>
-     <div class="barrow"><span class="lbl">${c}/${d}</span>${barHTML(c, d, 'two')}</div>`;
-
-  // explanation: bring both to a common denominator
-  const L = lcm(b, d);
-  const a2 = a * (L / b), c2 = c * (L / d);
-  $('why').innerHTML = b === d
-    ? `<span>למכנים כבר יש אותו מספר, אז משווים את המונים:</span>
-       <span class="math">${a} ${right} ${c}</span>`
-    : `<span>נביא את שני השברים למכנה משותף ${L}:</span>
-       <span class="math" dir="ltr">${b === L ? `${a}/${b}` : `${a}/${b} = ${a2}/${L}`}</span>
-       <span class="math" dir="ltr">${d === L ? `${c}/${d}` : `${c}/${d} = ${c2}/${L}`}</span>
-       <span>עכשיו קל להשוות את המונים:</span>
-       <span class="math" dir="ltr">${a2} ${right} ${c2}</span>`;
-
-  $('feedback').classList.add('show');
-  document.querySelectorAll('.choice').forEach(btn => btn.disabled = true);
+  $('problem').innerHTML = M.problemHTML(state.q);
+  $('answer').innerHTML = M.input === 'choice'
+    ? `<div class="choices">${['<', '=', '>'].map(s => `<button class="choice" data-sign="${s}">${s === '<' ? '&lt;' : s === '>' ? '&gt;' : '='}</button>`).join('')}</div>`
+    : `<button class="big alt" id="check">בדיקה</button>`;
+  setMsg('');
+  $('explain').classList.remove('show');
+  if (M.input === 'fraction') $('n').focus();
 }
 
 /* ============================================================
-   JS PART 4 - EVENTS: what happens when she taps
+   PART 5 - GAME FLOW: new question, answer, adaptive level
    ============================================================ */
-document.querySelectorAll('.choice').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (state.answered) return;
-    state.answered = true;
-    const picked = btn.dataset.sign;
-    if (picked === correctSign(state.a, state.b, state.c, state.d)){
-      state.score += 10;
-      state.streak += 1;
-    } else {
-      state.streak = 0;
-    }
-    save();
-    render();
-    showFeedback(picked);
-  });
+function newQuestion(){
+  state.q = MODES[state.mode].make(state.level[state.mode]);
+  state.tries = 0; state.done = false;
+  render();
+}
+
+function finish(points, text, cls){
+  state.done = true;
+  const firstTry = points > 0 && state.tries === 1;
+  if (points > 0){ state.score += points; state.streak++; } else state.streak = 0;
+
+  // ADAPTIVE DIFFICULTY: 3 right on first try -> level up; 2 misses in a row -> level down
+  const lv = state.level[state.mode];
+  if (firstTry){ state.runRight++; state.runWrong = 0; } else { state.runWrong += points > 0 ? 0 : 1; state.runRight = 0; }
+  if (state.runRight >= 3 && lv < 3){ state.level[state.mode]++; state.runRight = 0; toast('עלית לרמה ' + (lv + 1) + '! 🚀'); }
+  if (state.runWrong >= 2 && lv > 1){ state.level[state.mode]--; state.runWrong = 0; toast('נתרגל קצת ברמה ' + (lv - 1)); }
+  save();
+
+  setMsg(text, cls);
+  $('score').textContent = state.score;
+  $('streak').textContent = state.streak;
+  $('explainBody').innerHTML = MODES[state.mode].explain(state.q);
+  $('explain').classList.add('show');
+  document.querySelectorAll('#answer button, #answer input, #problem input').forEach(el => el.disabled = true);
+}
+
+// compare: one tap = one answer
+function onChoice(s){
+  if (state.done) return;
+  state.tries = 1;
+  $('slot').textContent = state.q.answer;
+  if (s === state.q.answer) finish(10, 'נכון! כל הכבוד 🎉', 'ok');
+  else finish(0, 'לא הפעם. בואי נראה למה', 'bad');
+}
+
+// simplify / add: up to 2 tries, with a hint after the first miss
+function onCheck(){
+  if (state.done) return;
+  const n = parseInt($('n').value, 10), m = parseInt($('m').value, 10);
+  if (!n || !m){ setMsg('צריך למלא מונה ומכנה', 'hint'); return; }
+  const M = MODES[state.mode], r = M.check(state.q, n, m);
+  if (r === 'same'){ setMsg('זה השבר המקורי. נסי לחלק את שניהם באותו מספר', 'hint'); return; }
+  if (r === 'more'){ setMsg('נכון, אבל אפשר לצמצם עוד! 💪', 'hint'); return; }   // doesn't use up a try
+  state.tries++;
+  if (r === 'ok') finish(state.tries === 1 ? 15 : 8, state.tries === 1 ? 'מושלם! 🎉' : 'נכון! הצלחת בניסיון השני 👏', 'ok');
+  else if (r === 'okNotSimple') finish(state.tries === 1 ? 10 : 5, 'נכון! ואפשר גם לצמצם (ראי למטה)', 'ok');
+  else if (state.tries === 1){ setMsg(M.hint(state.q), 'hint'); $('n').select(); }
+  else finish(0, 'לא נורא, ככה פותרים:', 'bad');
+}
+
+/* ============================================================
+   PART 6 - EVENTS
+   "Event delegation": one listener on a parent catches clicks on
+   buttons that are created later.
+   ============================================================ */
+$('answer').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.sign) onChoice(btn.dataset.sign);
+  if (btn.id === 'check') onCheck();
 });
+$('problem').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'n' && !$('m').value) $('m').focus(); else onCheck();
+});
+document.querySelector('nav').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn || btn.dataset.mode === state.mode) return;
+  state.mode = btn.dataset.mode; state.runRight = state.runWrong = 0;
+  save(); newQuestion();
+});
+$('next').addEventListener('click', newQuestion);
 
-$('next').addEventListener('click', () => { newQuestion(); render(); });
-
-// START: make the first question and draw it
 newQuestion();
-render();
 }
 </script>
 </body>
