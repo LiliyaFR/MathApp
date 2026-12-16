@@ -86,9 +86,9 @@ button:focus-visible{outline:4px solid var(--brand);outline-offset:3px}
 .choice{min-height:72px;font-size:38px;font-weight:800;background:var(--sun);color:#1b1f3a;box-shadow:0 6px 0 #d9a800}
 .choice:active,.big:active{transform:translateY(4px)}
 .choice:disabled{opacity:.45;cursor:default}
-/* after answering: green = correct sign, red = her wrong pick */
-.choice.right{opacity:1;background:var(--ok);color:#fff;box-shadow:0 6px 0 #0e7a52}
-.choice.wrong{opacity:1;background:var(--bad);color:#fff;box-shadow:0 6px 0 #a8282c}
+/* after answering, the box between the fractions shows HER pick: green = right, red = wrong */
+.slot.ok{color:var(--ok);border-color:var(--ok)}
+.slot.bad{color:var(--bad);border-color:var(--bad)}
 .big{width:100%;min-height:60px;font-size:22px;font-weight:800;color:#fff;background:var(--brand);box-shadow:0 6px 0 #1d3aa8}
 .big.alt{background:var(--sun);color:#1b1f3a;box-shadow:0 6px 0 #d9a800}
 
@@ -375,12 +375,9 @@ function finish(points, text, cls){
 function onChoice(s){
   if (state.done) return;
   state.tries = 1;
-  $('slot').textContent = state.q.answer;
-  // colour the buttons: correct one green, her pick red if it was wrong
-  document.querySelectorAll('.choice').forEach(b => {
-    if (b.dataset.sign === state.q.answer) b.classList.add('right');
-    else if (b.dataset.sign === s) b.classList.add('wrong');
-  });
+  // show the sign SHE picked, coloured green (right) or red (wrong)
+  $('slot').textContent = s;
+  $('slot').classList.add(s === state.q.answer ? 'ok' : 'bad');
   if (s === state.q.answer) finish(10, 'נכון! כל הכבוד 🎉', 'ok');
   else finish(0, 'לא הפעם. בואי נראה למה', 'bad');
 }
